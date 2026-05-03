@@ -1,10 +1,16 @@
 # Vedat E-Commerce Platform
 
-N11 Bootcamp bitirme projesi olarak gelistirilen, Spring Boot mikroservis mimarili
-fullstack e-ticaret platformu. React.js + Vite + TypeScript ile hazirlanmis kullanici
-arayuzu, PostgreSQL/Redis/RabbitMQ altyapisi, Iyzico odeme entegrasyonu, JWT + Refresh
-Token guvenligi, Spring Cloud Discovery/Config/Gateway ve Docker Compose ile tek
-komutla ayaga kalkan bir mikroservis stack'i icerir.
+🟢 **Canlı:** [http://13.50.246.94](http://13.50.246.94)
+
+**Demo hesaplar:**
+
+| Rol | E-posta | Şifre |
+|-----|---------|-------|
+| Kullanıcı | `hesap@gmail.com` | `hesap1234!` |
+| Admin | `admin@vedat.com` | `Admin1234!` |
+| Satıcı (onaylı) | `satici1@vedat.com` | `Satici1234!` |
+| Satıcı (onaysız) | `satici2@vedat.com` | `Satici1234!` |
+
 
 ## Mimari
 
@@ -47,6 +53,8 @@ komutla ayaga kalkan bir mikroservis stack'i icerir.
 - **Yardimci**: MapStruct, Lombok, Spring Boot Actuator + Micrometer
 - **Odeme**: Iyzipay Java SDK
 - **Frontend**: React 18, Vite, TypeScript, TanStack Query, Zustand, Tailwind CSS
+- **Gozlemlenebilirlik**: Prometheus + Grafana (metrik toplama, dashboard)
+- **AI Entegrasyonu**: MCP (Model Context Protocol) server — Claude AI destekli akıllı asistan
 - **Altyapi**: Docker, Docker Compose, GitHub Actions, GHCR
 
 ## Hizli Baslangic (lokal)
@@ -71,6 +79,8 @@ docker compose up -d  # geri kalan servisleri baslat
 | Swagger (auth) | http://localhost:8081/swagger-ui/index.html |
 | RabbitMQ UI  | http://localhost:15672                      |
 | Mailhog      | http://localhost:8025                       |
+| Prometheus   | http://localhost:9090                       |
+| Grafana      | http://localhost:3001                       |
 
 ## Servis portlari
 
