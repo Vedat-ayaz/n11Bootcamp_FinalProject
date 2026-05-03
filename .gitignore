@@ -1,0 +1,46 @@
+# Maven
+backend/**/target/
+backend/**/*.class
+backend/**/*.jar
+!backend/**/target/*.jar
+
+# IDE
+.idea/
+*.iml
+.vscode/
+*.swp
+
+# Frontend
+frontend/node_modules/
+frontend/dist/
+frontend/.env.local
+frontend/.env.production
+
+# Secrets / env
+.env
+.env.*
+!.env.example
+*.env.deploy
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+logs/
+
+# Docker volumes (local)
+infra/data/
+
+# Keys / certificates
+*.pem
+*.key
+*.p12
+*.jks
+
+# Build outputs
+target/
+build/
+dist/
+node_modules/

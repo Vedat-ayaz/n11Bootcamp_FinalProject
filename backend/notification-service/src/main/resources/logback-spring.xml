@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<configuration>
+    <include resource="org/springframework/boot/logging/logback/defaults.xml"/>
+
+    <!--
+        Vedat: Gelismis log pattern.
+        - correlationId : MDC ile enjekte edilir (VedatCorrelationFilter)
+        - traceId/spanId: Micrometer Tracing (OTel) tarafindan otomatik doldurulur
+    -->
+    <property name="SERVICE_NAME" value="vedat-notification-service"/>
+    <property name="LOG_PATTERN"
+              value="%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] [cid=%X{correlationId:-}] [trace=%X{traceId:-}] [span=%X{spanId:-}] %-5level %logger{36} - %msg%n"/>
+
+    <!-- Console appender (Docker logs, local dev) -->
+    <appender name="VEDAT_CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
+        <encoder>
+            <pattern>${LOG_PATTERN}</pattern>
+        </encoder>
+    </appender>
+
+    <!--
+        Vedat: Loki HTTP Push Appender
+        - Loki URL: docker-compose servis adi 'vedat-loki' port 3100
+        - Prod icin LOKI_URL env degiskeni override eder
+        - labels: app + service isimlendirmesi Grafana Explore'da filtreleme saglar
+    -->
+    <appender name="VEDAT_LOKI" class="com.github.loki4j.logback.Loki4jAppender">
+        <http>
+            <url>${LOKI_URL:-http://vedat-loki:3100}/loki/api/v1/push</url>
+        </http>
+        <format>
+            <label>
+                <pattern>app=vedat-ecommerce,service=${SERVICE_NAME},host=${HOSTNAME:-localhost}</pattern>
+            </label>
+            <message>
+                <pattern>${LOG_PATTERN}</pattern>
+            </message>
+        </format>
+    </appender>
+
+    <springProfile name="prod">
+        <root level="INFO">
+            <appender-ref ref="VEDAT_CONSOLE"/>
+            <appender-ref ref="VEDAT_LOKI"/>
+        </root>
+    </springProfile>
+
+    <springProfile name="!prod">
+        <root level="INFO">
+            <appender-ref ref="VEDAT_CONSOLE"/>
+        </root>
+    </springProfile>
+
+    <logger name="tr.com.vedatayaz" level="INFO"/>
+    <logger name="org.springframework.security" level="WARN"/>
+    <logger name="org.hibernate.SQL" level="WARN"/>
+    <logger name="org.springframework.cloud.gateway" level="INFO"/>
+</configuration>

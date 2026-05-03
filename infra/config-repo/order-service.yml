@@ -1,0 +1,49 @@
+# Vedat: order-service özel konfigürasyonu
+# Config Server bu dosyayı otomatik yükler (servis adıyla eşleşme).
+
+# ---- Resilience4j Circuit Breaker ----
+resilience4j:
+  circuitbreaker:
+    instances:
+      # product-service stok rezervasyonu için CB
+      vedat-product-service:
+        slidingWindowType: COUNT_BASED
+        slidingWindowSize: 10
+        failureRateThreshold: 50
+        waitDurationInOpenState: 30s
+        permittedNumberOfCallsInHalfOpenState: 3
+        automaticTransitionFromOpenToHalfOpenEnabled: true
+
+      # cart-service sepet işlemleri için CB
+      vedat-cart-service:
+        slidingWindowType: COUNT_BASED
+        slidingWindowSize: 10
+        failureRateThreshold: 50
+        waitDurationInOpenState: 20s
+        permittedNumberOfCallsInHalfOpenState: 3
+
+  retry:
+    instances:
+      vedat-product-service:
+        maxAttempts: 3
+        waitDuration: 500ms
+        retryExceptions:
+          - feign.FeignException.ServiceUnavailable
+          - java.net.SocketTimeoutException
+      vedat-cart-service:
+        maxAttempts: 2
+        waitDuration: 300ms
+
+  timelimiter:
+    instances:
+      vedat-product-service:
+        timeoutDuration: 5s
+      vedat-cart-service:
+        timeoutDuration: 5s
+
+# ---- Outbox Publisher ----
+vedat:
+  outbox:
+    batch-size: 50
+    lock-seconds: 30
+    cleanup-days: 7

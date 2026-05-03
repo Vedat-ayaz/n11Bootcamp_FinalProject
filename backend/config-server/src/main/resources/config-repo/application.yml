@@ -1,0 +1,52 @@
+# Vedat: tum servislerin paylastigi default'lar.
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus,loggers
+  otlp:
+    tracing:
+      endpoint: http://vedat-jaeger:4317
+  tracing:
+    sampling:
+      probability: 1.0
+  endpoint:
+    health:
+      show-details: always
+      show-components: always   # Custom health indicator bileşenlerini göster
+      probes:
+        enabled: true           # K8s liveness + readiness probe'ları için
+  health:
+    livenessstate:
+      enabled: true
+    readinessstate:
+      enabled: true
+    rabbit:
+      enabled: true
+    redis:
+      enabled: true
+    db:
+      enabled: true
+
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_URI:http://localhost:8761/eureka}
+    register-with-eureka: true
+    fetch-registry: true
+  instance:
+    prefer-ip-address: true
+
+springdoc:
+  api-docs:
+    enabled: true
+  swagger-ui:
+    path: /swagger-ui.html
+
+vedat:
+  security:
+    jwt:
+      secret: ${JWT_SECRET}
+      access-expiration-ms: ${JWT_ACCESS_EXPIRATION:900000}
+      refresh-expiration-ms: ${JWT_REFRESH_EXPIRATION:604800000}
+      issuer: vedat-ecommerce

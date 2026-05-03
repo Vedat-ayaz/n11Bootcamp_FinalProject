@@ -1,0 +1,59 @@
+# Vedat: tum servislerin ortak config defaultlari
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  endpoint:
+    health:
+      show-details: always
+  metrics:
+    tags:
+      application: ${spring.application.name}
+
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_URI:http://localhost:8761/eureka}
+    register-with-eureka: true
+    fetch-registry: true
+  instance:
+    prefer-ip-address: true
+
+springdoc:
+  api-docs:
+    enabled: true
+  swagger-ui:
+    path: /swagger-ui.html
+
+vedat:
+  security:
+    jwt:
+      secret: ${JWT_SECRET:VedatBitirmeProjesiSuperGuvenliBirJwtSecretAnahtariOluyor2026}
+      access-expiration-ms: ${JWT_ACCESS_EXPIRATION:900000}
+      refresh-expiration-ms: ${JWT_REFRESH_EXPIRATION:604800000}
+      issuer: vedat-ecommerce
+
+# ---- Distributed Tracing (Micrometer + OTel → Jaeger) ----
+management:
+  tracing:
+    sampling:
+      probability: 1.0      # Dev: tum trace'leri yakala; Prod'da 0.1 yap
+
+spring:
+  application:
+    name: ${spring.application.name}
+
+# OTel OTLP exporter: Jaeger'in gRPC portuna (4317) gonder
+otel:
+  exporter:
+    otlp:
+      endpoint: ${OTEL_EXPORTER_OTLP_ENDPOINT:http://vedat-jaeger:4317}
+      protocol: grpc
+  service:
+    name: ${spring.application.name}
+
+logging:
+  pattern:
+    # Loki logback appender kendi pattern'ini kullanir, bu default fallback
+    level: "%5p [${spring.application.name},%X{traceId:-},%X{spanId:-}]"

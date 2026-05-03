@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="tr">
+<head>
+    <meta charset="UTF-8"/>
+    <title>Ödeme Başarısız</title>
+    <style>
+        body { font-family: 'Segoe UI', Arial, sans-serif; background: #f4f4f4; margin: 0; padding: 0; }
+        .container { max-width: 600px; margin: 32px auto; background: #fff; border-radius: 8px; overflow: hidden; box-shadow: 0 2px 8px rgba(0,0,0,.12); }
+        .header { background: #ea4335; padding: 32px 24px; text-align: center; }
+        .header h1 { color: #fff; margin: 0; font-size: 22px; }
+        .body { padding: 28px 24px; color: #333; }
+        .alert-box { background: #fff3f2; border: 1px solid #ea4335; border-radius: 6px; padding: 16px; margin: 16px 0; }
+        .btn { display: inline-block; margin-top: 16px; padding: 12px 28px; background: #1a73e8; color: #fff; text-decoration: none; border-radius: 6px; font-weight: 600; }
+        .footer { padding: 16px 24px; background: #f8f8f8; text-align: center; font-size: 12px; color: #888; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <div class="header">
+        <h1>❌ Ödeme Başarısız</h1>
+    </div>
+    <div class="body">
+        <p>Merhaba,</p>
+        <div class="alert-box">
+            <p>📦 Sipariş No: <strong th:text="${orderNumber}">VDT-2025-001</strong></p>
+            <p>Ödemeniz işlenirken bir sorun oluştu. Lütfen kart bilgilerinizi kontrol edip tekrar deneyiniz.</p>
+        </div>
+        <p>Sorun devam ederse destek ekibimizle iletişime geçiniz.</p>
+        <a href="#" class="btn">Tekrar Dene</a>
+    </div>
+    <div class="footer">
+        © 2025 Vedat E-Commerce &nbsp;|&nbsp; <span th:text="${templateVersion}">v1</span>
+    </div>
+</div>
+</body>
+</html>

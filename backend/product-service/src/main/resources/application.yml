@@ -1,0 +1,76 @@
+server:
+  port: 8083
+
+spring:
+  application:
+    name: vedat-product-service
+  config:
+    import: optional:configserver:${CONFIG_URI:http://localhost:8888}
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:vedat_product}
+    username: ${DB_USERNAME:vedat}
+    password: ${DB_PASSWORD:vedat123}
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+  flyway:
+    enabled: true
+    baseline-on-migrate: true
+  rabbitmq:
+    host: ${RABBITMQ_HOST:localhost}
+    port: 5672
+    username: ${RABBITMQ_USERNAME:vedat}
+    password: ${RABBITMQ_PASSWORD:vedat123}
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:vedat123}
+  cache:
+    type: redis
+    redis:
+      time-to-live: 600000
+      key-prefix: "vedat:cache:"
+      use-key-prefix: true
+
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_URI:http://localhost:8761/eureka}
+  instance:
+    prefer-ip-address: true
+
+vedat:
+  security:
+    jwt:
+      secret: ${JWT_SECRET:VedatBitirmeProjesiSuperGuvenliBirJwtSecretAnahtariOluyor2026}
+  storage:
+    provider: ${VEDAT_STORAGE_PROVIDER:local}
+    public-url: ${VEDAT_STORAGE_PUBLIC_URL:http://localhost:8080/api/products/media}
+    local:
+      root-path: ${VEDAT_STORAGE_LOCAL_ROOT:./uploads/product-service}
+    r2:
+      endpoint: ${VEDAT_R2_ENDPOINT:}
+      region: ${VEDAT_R2_REGION:auto}
+      bucket: ${VEDAT_R2_BUCKET:}
+      access-key: ${VEDAT_R2_ACCESS_KEY:}
+      secret-key: ${VEDAT_R2_SECRET_KEY:}
+      path-prefix: ${VEDAT_R2_PATH_PREFIX:products}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  tracing:
+    sampling:
+      probability: 1.0
+
+logging:
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] [cid=%X{correlationId:-}] %-5level %logger{36} - %msg%n"

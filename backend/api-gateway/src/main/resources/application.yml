@@ -1,0 +1,167 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: vedat-api-gateway
+  config:
+    import: optional:configserver:${CONFIG_URI:http://localhost:8888}
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+  cloud:
+    gateway:
+      discovery:
+        locator:
+          enabled: true
+          lower-case-service-id: true
+      routes:
+        # ── v1 versiyonlu route'lar (/api/v1/** → /api/**) ─────────────
+        - id: vedat-auth-v1
+          uri: lb://vedat-auth-service
+          predicates:
+            - Path=/api/v1/auth/**
+          filters:
+            - RewritePath=/api/v1/(?<segment>.*), /api/${segment}
+
+        - id: vedat-user-v1
+          uri: lb://vedat-user-service
+          predicates:
+            - Path=/api/v1/users/**, /api/v1/sellers/**
+          filters:
+            - RewritePath=/api/v1/(?<segment>.*), /api/${segment}
+
+        - id: vedat-product-v1
+          uri: lb://vedat-product-service
+          predicates:
+            - Path=/api/v1/products/**, /api/v1/categories/**, /api/v1/seller/products/**
+          filters:
+            - RewritePath=/api/v1/(?<segment>.*), /api/${segment}
+
+        - id: vedat-cart-v1
+          uri: lb://vedat-cart-service
+          predicates:
+            - Path=/api/v1/cart/**
+          filters:
+            - RewritePath=/api/v1/(?<segment>.*), /api/${segment}
+
+        - id: vedat-order-v1
+          uri: lb://vedat-order-service
+          predicates:
+            - Path=/api/v1/orders/**, /api/v1/coupons/**, /api/v1/refunds/**, /api/v1/returns/**
+          filters:
+            - RewritePath=/api/v1/(?<segment>.*), /api/${segment}
+
+        - id: vedat-payment-v1
+          uri: lb://vedat-payment-service
+          predicates:
+            - Path=/api/v1/payment/**
+          filters:
+            - RewritePath=/api/v1/(?<segment>.*), /api/${segment}
+
+        - id: vedat-inventory-v1
+          uri: lb://vedat-inventory-service
+          predicates:
+            - Path=/api/v1/inventory/**
+          filters:
+            - RewritePath=/api/v1/(?<segment>.*), /api/${segment}
+
+        # ── Versiyonsuz (legacy) route'lar (/api/**) ───────────────────
+        - id: vedat-auth-service
+          uri: lb://vedat-auth-service
+          predicates:
+            - Path=/api/auth/**
+
+        - id: vedat-user-service
+          uri: lb://vedat-user-service
+          predicates:
+            - Path=/api/users/**, /api/sellers/**
+
+        - id: vedat-product-service
+          uri: lb://vedat-product-service
+          predicates:
+            - Path=/api/products/**, /api/categories/**, /api/seller/products/**
+
+        - id: vedat-cart-service
+          uri: lb://vedat-cart-service
+          predicates:
+            - Path=/api/cart/**
+
+        - id: vedat-order-service
+          uri: lb://vedat-order-service
+          predicates:
+            - Path=/api/orders/**, /api/coupons/**, /api/refunds/**, /api/returns/**, /api/seller/analytics/**, /api/seller/returns/**
+
+        - id: vedat-payment-service
+          uri: lb://vedat-payment-service
+          predicates:
+            - Path=/api/payment/**
+
+        - id: vedat-inventory-service
+          uri: lb://vedat-inventory-service
+          predicates:
+            - Path=/api/inventory/**
+
+        # ── Admin route'ları ───────────────────────────────────────────
+        - id: vedat-admin-products
+          uri: lb://vedat-product-service
+          predicates:
+            - Path=/api/admin/products/**, /api/admin/categories/**
+
+        - id: vedat-admin-orders
+          uri: lb://vedat-order-service
+          predicates:
+            - Path=/api/admin/orders/**, /api/admin/dlq/**, /api/admin/refunds/**, /api/admin/returns/**, /api/admin/commissions/**, /api/admin/analytics/**
+
+        - id: vedat-admin-coupons
+          uri: lb://vedat-cart-service
+          predicates:
+            - Path=/api/admin/coupons/**
+
+        - id: vedat-admin-inventory
+          uri: lb://vedat-inventory-service
+          predicates:
+            - Path=/api/admin/inventory/**
+
+        - id: vedat-admin-sellers
+          uri: lb://vedat-user-service
+          predicates:
+            - Path=/api/admin/sellers, /api/admin/sellers/**, /api/admin/users, /api/admin/users/**, /api/admin/gdpr/**
+
+        - id: vedat-admin-ai-copilot
+          uri: lb://ai-copilot-service
+          predicates:
+            - Path=/api/v1/admin/ai/**
+
+        - id: vedat-ai-assistant
+          uri: lb://ai-copilot-service
+          predicates:
+            - Path=/api/ai-assistant/**
+          filters:
+            - RewritePath=/api/ai-assistant/(?<segment>.*), /api/v1/ai/${segment}
+
+        # ── Internal (Feign) route'ları ────────────────────────────────
+        - id: vedat-internal-user
+          uri: lb://vedat-user-service
+          predicates:
+            - Path=/api/internal/**
+
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_URI:http://localhost:8761/eureka}
+
+vedat:
+  security:
+    jwt:
+      secret: ${JWT_SECRET:VedatBitirmeProjesiSuperGuvenliBirJwtSecretAnahtariOluyor2026}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus,gateway
+  tracing:
+    sampling:
+      probability: 1.0

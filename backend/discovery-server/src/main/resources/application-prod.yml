@@ -1,0 +1,10 @@
+eureka:
+  server:
+    enable-self-preservation: true
+    eviction-interval-timer-in-ms: 30000
+  instance:
+    hostname: vedat-discovery
+
+logging:
+  level:
+    root: WARN

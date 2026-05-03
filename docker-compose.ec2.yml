@@ -1,0 +1,401 @@
+version: "3.9"
+
+# Vedat E-Commerce — EC2 production stack
+# Tum servisler Docker icinde calisiyor (PostgreSQL, Redis, RabbitMQ dahil).
+# Kullanim: docker compose -f docker-compose.ec2.yml --env-file .env up -d
+
+networks:
+  vedat-net:
+    driver: bridge
+
+volumes:
+  vedat-postgres-data:
+  vedat-redis-data:
+  vedat-rabbitmq-data:
+  vedat-product-media:
+
+services:
+
+  # ── INFRASTRUCTURE ──────────────────────────────────────────────────────────
+
+  vedat-postgres:
+    image: postgres:16-alpine
+    container_name: vedat-postgres
+    restart: unless-stopped
+    command: ["postgres", "-c", "max_connections=200", "-c", "shared_buffers=128MB"]
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-vedat}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:-vedat_ecommerce}
+    volumes:
+      - vedat-postgres-data:/var/lib/postgresql/data
+      - ./infra/postgres-init:/docker-entrypoint-initdb.d:ro
+    networks: [vedat-net]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-vedat} -d ${POSTGRES_DB:-vedat_ecommerce}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  vedat-redis:
+    image: redis:7-alpine
+    container_name: vedat-redis
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes", "--requirepass", "${REDIS_PASSWORD}"]
+    volumes:
+      - vedat-redis-data:/data
+    networks: [vedat-net]
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD}", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  vedat-rabbitmq:
+    image: rabbitmq:3.13-management-alpine
+    container_name: vedat-rabbitmq
+    restart: unless-stopped
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-vedat}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD}
+    volumes:
+      - vedat-rabbitmq-data:/var/lib/rabbitmq
+    networks: [vedat-net]
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "ping"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+
+  vedat-mailhog:
+    image: mailhog/mailhog:latest
+    container_name: vedat-mailhog
+    restart: unless-stopped
+    networks: [vedat-net]
+
+  # ── SPRING CLOUD PLATFORM ───────────────────────────────────────────────────
+
+  vedat-discovery:
+    image: ghcr.io/${GITHUB_REPOSITORY}/discovery-server:${IMAGE_TAG:-latest}
+    container_name: vedat-discovery
+    restart: unless-stopped
+    environment:
+      JAVA_TOOL_OPTIONS: "-Xms64m -Xmx256m"
+      SPRING_CLOUD_COMPATIBILITY_VERIFIER_ENABLED: "false"
+    networks: [vedat-net]
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://localhost:8761/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+      start_period: 30s
+
+  vedat-config:
+    image: ghcr.io/${GITHUB_REPOSITORY}/config-server:${IMAGE_TAG:-latest}
+    container_name: vedat-config
+    restart: unless-stopped
+    environment:
+      JAVA_TOOL_OPTIONS: "-Xms64m -Xmx256m"
+      SPRING_PROFILES_ACTIVE: docker,native
+      SPRING_CLOUD_COMPATIBILITY_VERIFIER_ENABLED: "false"
+      EUREKA_URI: http://vedat-discovery:8761/eureka
+    networks: [vedat-net]
+    depends_on:
+      vedat-discovery: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://localhost:8888/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
+
+  vedat-gateway:
+    image: ghcr.io/${GITHUB_REPOSITORY}/api-gateway:${IMAGE_TAG:-latest}
+    container_name: vedat-gateway
+    restart: unless-stopped
+    environment:
+      JAVA_TOOL_OPTIONS: "-Xms64m -Xmx256m"
+      SPRING_PROFILES_ACTIVE: docker
+      SPRING_CLOUD_COMPATIBILITY_VERIFIER_ENABLED: "false"
+      EUREKA_URI: http://vedat-discovery:8761/eureka
+      CONFIG_URI: http://vedat-config:8888
+      JWT_SECRET: ${JWT_SECRET}
+      SPRING_DATA_REDIS_HOST: vedat-redis
+      SPRING_DATA_REDIS_PORT: 6379
+      SPRING_DATA_REDIS_PASSWORD: ${REDIS_PASSWORD}
+    networks: [vedat-net]
+    depends_on:
+      vedat-discovery: { condition: service_healthy }
+      vedat-config: { condition: service_healthy }
+
+  # ── DOMAIN SERVICES ─────────────────────────────────────────────────────────
+
+  vedat-auth-service:
+    image: ghcr.io/${GITHUB_REPOSITORY}/auth-service:${IMAGE_TAG:-latest}
+    container_name: vedat-auth-service
+    restart: unless-stopped
+    environment:
+      JAVA_TOOL_OPTIONS: "-Xms64m -Xmx256m"
+      SPRING_PROFILES_ACTIVE: docker
+      SPRING_CLOUD_COMPATIBILITY_VERIFIER_ENABLED: "false"
+      EUREKA_URI: http://vedat-discovery:8761/eureka
+      CONFIG_URI: http://vedat-config:8888
+      DB_HOST: vedat-postgres
+      DB_PORT: 5432
+      DB_NAME: vedat_auth
+      DB_USERNAME: ${POSTGRES_USER:-vedat}
+      DB_PASSWORD: ${POSTGRES_PASSWORD}
+      SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: 3
+      SPRING_DATASOURCE_HIKARI_MINIMUM_IDLE: 0
+      REDIS_HOST: vedat-redis
+      REDIS_PORT: 6379
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+      RABBITMQ_HOST: vedat-rabbitmq
+      RABBITMQ_USERNAME: ${RABBITMQ_USER:-vedat}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD}
+      MAIL_HOST: vedat-mailhog
+      MAIL_PORT: 1025
+      JWT_SECRET: ${JWT_SECRET}
+      JWT_ACCESS_EXPIRATION: ${JWT_ACCESS_EXPIRATION:-900000}
+      JWT_REFRESH_EXPIRATION: ${JWT_REFRESH_EXPIRATION:-604800000}
+    networks: [vedat-net]
+    depends_on:
+      vedat-postgres: { condition: service_healthy }
+      vedat-redis: { condition: service_healthy }
+      vedat-rabbitmq: { condition: service_healthy }
+      vedat-discovery: { condition: service_healthy }
+      vedat-config: { condition: service_healthy }
+
+  vedat-user-service:
+    image: ghcr.io/${GITHUB_REPOSITORY}/user-service:${IMAGE_TAG:-latest}
+    container_name: vedat-user-service
+    restart: unless-stopped
+    environment:
+      JAVA_TOOL_OPTIONS: "-Xms64m -Xmx256m"
+      SPRING_PROFILES_ACTIVE: docker
+      SPRING_CLOUD_COMPATIBILITY_VERIFIER_ENABLED: "false"
+      EUREKA_URI: http://vedat-discovery:8761/eureka
+      CONFIG_URI: http://vedat-config:8888
+      DB_HOST: vedat-postgres
+      DB_PORT: 5432
+      DB_NAME: vedat_user
+      DB_USERNAME: ${POSTGRES_USER:-vedat}
+      DB_PASSWORD: ${POSTGRES_PASSWORD}
+      SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: 3
+      SPRING_DATASOURCE_HIKARI_MINIMUM_IDLE: 0
+      RABBITMQ_HOST: vedat-rabbitmq
+      RABBITMQ_USERNAME: ${RABBITMQ_USER:-vedat}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET}
+    networks: [vedat-net]
+    depends_on:
+      vedat-postgres: { condition: service_healthy }
+      vedat-rabbitmq: { condition: service_healthy }
+      vedat-discovery: { condition: service_healthy }
+      vedat-config: { condition: service_healthy }
+
+  vedat-product-service:
+    image: ghcr.io/${GITHUB_REPOSITORY}/product-service:${IMAGE_TAG:-latest}
+    container_name: vedat-product-service
+    restart: unless-stopped
+    environment:
+      JAVA_TOOL_OPTIONS: "-Xms64m -Xmx256m"
+      SPRING_PROFILES_ACTIVE: docker
+      SPRING_CLOUD_COMPATIBILITY_VERIFIER_ENABLED: "false"
+      EUREKA_URI: http://vedat-discovery:8761/eureka
+      CONFIG_URI: http://vedat-config:8888
+      DB_HOST: vedat-postgres
+      DB_PORT: 5432
+      DB_NAME: vedat_product
+      DB_USERNAME: ${POSTGRES_USER:-vedat}
+      DB_PASSWORD: ${POSTGRES_PASSWORD}
+      SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: 3
+      SPRING_DATASOURCE_HIKARI_MINIMUM_IDLE: 0
+      REDIS_HOST: vedat-redis
+      REDIS_PORT: 6379
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+      RABBITMQ_HOST: vedat-rabbitmq
+      RABBITMQ_USERNAME: ${RABBITMQ_USER:-vedat}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET}
+      VEDAT_STORAGE_PROVIDER: ${VEDAT_STORAGE_PROVIDER:-local}
+      VEDAT_STORAGE_PUBLIC_URL: ${VEDAT_STORAGE_PUBLIC_URL:-http://13.50.246.94/api/products/media}
+      VEDAT_STORAGE_LOCAL_ROOT: /app/uploads/product-service
+      VEDAT_R2_ENDPOINT: ${VEDAT_R2_ENDPOINT:-}
+      VEDAT_R2_REGION: ${VEDAT_R2_REGION:-auto}
+      VEDAT_R2_BUCKET: ${VEDAT_R2_BUCKET:-}
+      VEDAT_R2_ACCESS_KEY: ${VEDAT_R2_ACCESS_KEY:-}
+      VEDAT_R2_SECRET_KEY: ${VEDAT_R2_SECRET_KEY:-}
+      VEDAT_R2_PATH_PREFIX: ${VEDAT_R2_PATH_PREFIX:-products}
+    volumes:
+      - vedat-product-media:/app/uploads/product-service
+    networks: [vedat-net]
+    depends_on:
+      vedat-postgres: { condition: service_healthy }
+      vedat-redis: { condition: service_healthy }
+      vedat-rabbitmq: { condition: service_healthy }
+      vedat-discovery: { condition: service_healthy }
+      vedat-config: { condition: service_healthy }
+
+  vedat-inventory-service:
+    image: ghcr.io/${GITHUB_REPOSITORY}/inventory-service:${IMAGE_TAG:-latest}
+    container_name: vedat-inventory-service
+    restart: unless-stopped
+    environment:
+      JAVA_TOOL_OPTIONS: "-Xms64m -Xmx256m"
+      SPRING_PROFILES_ACTIVE: docker
+      SPRING_CLOUD_COMPATIBILITY_VERIFIER_ENABLED: "false"
+      EUREKA_URI: http://vedat-discovery:8761/eureka
+      CONFIG_URI: http://vedat-config:8888
+      DB_HOST: vedat-postgres
+      DB_PORT: 5432
+      DB_NAME: vedat_inventory
+      DB_USERNAME: ${POSTGRES_USER:-vedat}
+      DB_PASSWORD: ${POSTGRES_PASSWORD}
+      SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: 3
+      SPRING_DATASOURCE_HIKARI_MINIMUM_IDLE: 0
+      RABBITMQ_HOST: vedat-rabbitmq
+      RABBITMQ_USERNAME: ${RABBITMQ_USER:-vedat}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET}
+    networks: [vedat-net]
+    depends_on:
+      vedat-postgres: { condition: service_healthy }
+      vedat-rabbitmq: { condition: service_healthy }
+      vedat-discovery: { condition: service_healthy }
+      vedat-config: { condition: service_healthy }
+
+  vedat-cart-service:
+    image: ghcr.io/${GITHUB_REPOSITORY}/cart-service:${IMAGE_TAG:-latest}
+    container_name: vedat-cart-service
+    restart: unless-stopped
+    environment:
+      JAVA_TOOL_OPTIONS: "-Xms64m -Xmx256m"
+      SPRING_PROFILES_ACTIVE: docker
+      SPRING_CLOUD_COMPATIBILITY_VERIFIER_ENABLED: "false"
+      EUREKA_URI: http://vedat-discovery:8761/eureka
+      CONFIG_URI: http://vedat-config:8888
+      DB_HOST: vedat-postgres
+      DB_PORT: 5432
+      DB_NAME: vedat_cart
+      DB_USERNAME: ${POSTGRES_USER:-vedat}
+      DB_PASSWORD: ${POSTGRES_PASSWORD}
+      SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: 3
+      SPRING_DATASOURCE_HIKARI_MINIMUM_IDLE: 0
+      REDIS_HOST: vedat-redis
+      REDIS_PORT: 6379
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+      RABBITMQ_HOST: vedat-rabbitmq
+      RABBITMQ_USERNAME: ${RABBITMQ_USER:-vedat}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET}
+    networks: [vedat-net]
+    depends_on:
+      vedat-postgres: { condition: service_healthy }
+      vedat-redis: { condition: service_healthy }
+      vedat-rabbitmq: { condition: service_healthy }
+      vedat-discovery: { condition: service_healthy }
+      vedat-config: { condition: service_healthy }
+      vedat-product-service: { condition: service_started }
+
+  vedat-order-service:
+    image: ghcr.io/${GITHUB_REPOSITORY}/order-service:${IMAGE_TAG:-latest}
+    container_name: vedat-order-service
+    restart: unless-stopped
+    environment:
+      JAVA_TOOL_OPTIONS: "-Xms64m -Xmx256m"
+      SPRING_PROFILES_ACTIVE: docker
+      SPRING_CLOUD_COMPATIBILITY_VERIFIER_ENABLED: "false"
+      EUREKA_URI: http://vedat-discovery:8761/eureka
+      CONFIG_URI: http://vedat-config:8888
+      DB_HOST: vedat-postgres
+      DB_PORT: 5432
+      DB_NAME: vedat_order
+      DB_USERNAME: ${POSTGRES_USER:-vedat}
+      DB_PASSWORD: ${POSTGRES_PASSWORD}
+      SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: 3
+      SPRING_DATASOURCE_HIKARI_MINIMUM_IDLE: 0
+      RABBITMQ_HOST: vedat-rabbitmq
+      RABBITMQ_USERNAME: ${RABBITMQ_USER:-vedat}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET}
+    networks: [vedat-net]
+    depends_on:
+      vedat-postgres: { condition: service_healthy }
+      vedat-rabbitmq: { condition: service_healthy }
+      vedat-discovery: { condition: service_healthy }
+      vedat-config: { condition: service_healthy }
+
+  vedat-payment-service:
+    image: ghcr.io/${GITHUB_REPOSITORY}/payment-service:${IMAGE_TAG:-latest}
+    container_name: vedat-payment-service
+    restart: unless-stopped
+    environment:
+      JAVA_TOOL_OPTIONS: "-Xms64m -Xmx256m"
+      SPRING_PROFILES_ACTIVE: docker
+      SPRING_CLOUD_COMPATIBILITY_VERIFIER_ENABLED: "false"
+      EUREKA_URI: http://vedat-discovery:8761/eureka
+      CONFIG_URI: http://vedat-config:8888
+      DB_HOST: vedat-postgres
+      DB_PORT: 5432
+      DB_NAME: vedat_payment
+      DB_USERNAME: ${POSTGRES_USER:-vedat}
+      DB_PASSWORD: ${POSTGRES_PASSWORD}
+      SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: 3
+      SPRING_DATASOURCE_HIKARI_MINIMUM_IDLE: 0
+      RABBITMQ_HOST: vedat-rabbitmq
+      RABBITMQ_USERNAME: ${RABBITMQ_USER:-vedat}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET}
+      IYZICO_API_KEY: ${IYZICO_API_KEY}
+      IYZICO_SECRET_KEY: ${IYZICO_SECRET_KEY}
+      IYZICO_BASE_URL: ${IYZICO_BASE_URL:-https://sandbox-api.iyzipay.com}
+      PAYMENT_CALLBACK_BASE_URL: ${PAYMENT_CALLBACK_BASE_URL}
+      PAYMENT_CARD_ENCRYPTION_KEY: ${PAYMENT_CARD_ENCRYPTION_KEY}
+    networks: [vedat-net]
+    depends_on:
+      vedat-postgres: { condition: service_healthy }
+      vedat-rabbitmq: { condition: service_healthy }
+      vedat-discovery: { condition: service_healthy }
+      vedat-config: { condition: service_healthy }
+      vedat-order-service: { condition: service_started }
+
+  vedat-notification-service:
+    image: ghcr.io/${GITHUB_REPOSITORY}/notification-service:${IMAGE_TAG:-latest}
+    container_name: vedat-notification-service
+    restart: unless-stopped
+    environment:
+      JAVA_TOOL_OPTIONS: "-Xms64m -Xmx256m"
+      SPRING_PROFILES_ACTIVE: docker
+      SPRING_CLOUD_COMPATIBILITY_VERIFIER_ENABLED: "false"
+      EUREKA_URI: http://vedat-discovery:8761/eureka
+      CONFIG_URI: http://vedat-config:8888
+      DB_URL: jdbc:postgresql://vedat-postgres:5432/vedat_notification
+      DB_USERNAME: ${POSTGRES_USER:-vedat}
+      DB_PASSWORD: ${POSTGRES_PASSWORD}
+      SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: 3
+      SPRING_DATASOURCE_HIKARI_MINIMUM_IDLE: 0
+      RABBITMQ_HOST: vedat-rabbitmq
+      RABBITMQ_USERNAME: ${RABBITMQ_USER:-vedat}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD}
+      MAIL_HOST: vedat-mailhog
+      MAIL_PORT: 1025
+      SLACK_WEBHOOK_URL: ${SLACK_WEBHOOK_URL:-}
+    networks: [vedat-net]
+    depends_on:
+      vedat-postgres: { condition: service_healthy }
+      vedat-rabbitmq: { condition: service_healthy }
+      vedat-discovery: { condition: service_healthy }
+      vedat-config: { condition: service_healthy }
+
+  # ── FRONTEND ─────────────────────────────────────────────────────────────────
+
+  vedat-frontend:
+    image: ghcr.io/${GITHUB_REPOSITORY}/frontend:${IMAGE_TAG:-latest}
+    container_name: vedat-frontend
+    restart: unless-stopped
+    ports:
+      - "80:80"
+    networks: [vedat-net]
+    depends_on:
+      - vedat-gateway

@@ -1,0 +1,65 @@
+spring:
+  application:
+    name: ai-copilot-service
+  config:
+    import: "optional:configserver:${CONFIG_URI:http://localhost:8888}"
+
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:localhost}:5432/${DB_NAME:ai_copilot_db}
+    username: ${DB_USER:vedat}
+    password: ${DB_PASSWORD:vedat123}
+    driver-class-name: org.postgresql.Driver
+
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    show-sql: false
+    open-in-view: false
+
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+
+server:
+  port: ${SERVER_PORT:8090}
+
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_URI:http://localhost:8761/eureka/}
+  instance:
+    prefer-ip-address: true
+    instance-id: ${spring.application.name}:${server.port}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  endpoint:
+    health:
+      show-details: when_authorized
+
+# ── Internal Service Security ──────────────────────────────────────────────
+vedat:
+  internal:
+    secret: ${INTERNAL_SERVICE_SECRET:vedat-internal-secret-dev}
+
+# ── External Service URLs ──────────────────────────────────────────────────
+  diagnostic:
+    loki:
+      url: http://${LOKI_HOST:localhost}:3100
+    jaeger:
+      url: http://${JAEGER_HOST:localhost}:16686
+    rabbitmq:
+      management-url: http://${RABBITMQ_HOST:localhost}:15672
+      username: ${RABBITMQ_USER:vedat}
+      password: ${RABBITMQ_PASSWORD:vedat123}
+    eureka:
+      url: http://${EUREKA_HOST:localhost}:8761
+
+  # Incident Analysis thresholds
+  analysis:
+    slow-checkout-threshold-ms: 10000
+    outbox-pending-critical-count: 10
+    order-payment-timeout-minutes: 30

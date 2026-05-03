@@ -1,0 +1,116 @@
+package tr.com.vedatayaz.ecommerce.common.error;
+
+/**
+ * Vedat: tum mikroservislerin kullandigi merkezi hata kodu enum'u.
+ * Frontend bu kodlari kullanici dostu mesajlara cevirir.
+ */
+public enum VedatErrorCode {
+
+    // Auth
+    USER_NOT_FOUND,
+    USER_ALREADY_EXISTS,
+    INVALID_CREDENTIALS,
+    INVALID_TOKEN,
+    TOKEN_EXPIRED,
+    REFRESH_TOKEN_INVALID,
+    UNAUTHORIZED_OPERATION,
+    RESOURCE_ACCESS_DENIED,        // Vedat: BOLA – baska kullanicinin kaynagina erisim
+    PASSWORD_RESET_TOKEN_INVALID,
+    RATE_LIMIT_EXCEEDED,
+
+    // Product / Catalog
+    PRODUCT_NOT_FOUND,
+    CATEGORY_NOT_FOUND,
+    PRODUCT_NOT_ACTIVE,
+
+    // Inventory
+    INSUFFICIENT_STOCK,
+    INVENTORY_RESERVATION_FAILED,
+
+    // Cart
+    CART_NOT_FOUND,
+    CART_EMPTY,
+    CART_ITEM_NOT_FOUND,
+
+    // Coupon
+    COUPON_NOT_FOUND,
+    COUPON_NOT_VALID,
+    COUPON_EXPIRED,
+    COUPON_USAGE_LIMIT_EXCEEDED,
+
+    // Order
+    ORDER_NOT_FOUND,
+    ORDER_STATUS_TRANSITION_NOT_ALLOWED,
+    ORDER_CANCEL_NOT_ALLOWED,
+
+    // Payment
+    PAYMENT_FAILED,
+    PAYMENT_NOT_FOUND,
+    PAYMENT_PROVIDER_ERROR,
+
+    // Refund
+    REFUND_NOT_ALLOWED,
+    REFUND_ALREADY_EXISTS,
+    REFUND_NOT_FOUND,
+    REFUND_ALREADY_PROCESSED,
+
+    // Return
+    RETURN_NOT_ALLOWED,
+    RETURN_NOT_FOUND,
+
+    // Review
+    REVIEW_NOT_ALLOWED,
+    REVIEW_ALREADY_EXISTS,
+
+    // Coupon Abuse Prevention
+    COUPON_ALREADY_EXISTS,
+    COUPON_ALREADY_USED,
+    COUPON_NOT_APPLICABLE_TO_CATEGORY,
+    COUPON_MIN_AMOUNT_NOT_MET,
+    COUPON_MAX_DISCOUNT_EXCEEDED,
+    COUPON_FIRST_ORDER_ONLY,
+    COUPON_PER_USER_LIMIT_EXCEEDED,
+
+    // Seller Marketplace
+    SELLER_NOT_FOUND,
+    SELLER_ALREADY_EXISTS,
+    SELLER_ALREADY_REGISTERED,
+    SELLER_NOT_APPROVED,
+    SELLER_SUSPENDED,
+    SELLER_TAX_NUMBER_DUPLICATE,
+
+    // Idempotency
+    IDEMPOTENCY_KEY_REQUIRED,
+    IDEMPOTENCY_KEY_CONFLICT,
+    IDEMPOTENCY_KEY_EXPIRED,
+    IDEMPOTENCY_REQUEST_IN_PROGRESS,
+
+    // Outbox
+    OUTBOX_PUBLISH_FAILED,
+
+    // Token / Auth (Refresh Token Rotation)
+    REFRESH_TOKEN_REUSE_DETECTED,
+    TOKEN_FAMILY_REVOKED,
+    REFRESH_TOKEN_FAMILY_NOT_FOUND,
+
+    // Feature Flag / Maintenance
+    FEATURE_DISABLED,
+    MAINTENANCE_MODE,
+
+    // File Upload
+    INVALID_FILE_TYPE,
+    FILE_TOO_LARGE,
+    FILE_UPLOAD_FAILED,
+    INVALID_FILE_NAME,
+
+    // GDPR / Data Privacy
+    USER_DELETED,
+    USER_ANONYMIZED,
+    GDPR_REQUEST_ALREADY_PENDING,
+    GDPR_REQUEST_NOT_FOUND,
+
+    // Generic
+    VALIDATION_ERROR,
+    RESOURCE_NOT_FOUND,
+    INTERNAL_SERVER_ERROR
+}

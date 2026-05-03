@@ -1,0 +1,48 @@
+# Vedat: payment-service özel konfigürasyonu
+
+# ---- Resilience4j Circuit Breaker ----
+resilience4j:
+  circuitbreaker:
+    instances:
+      # order-service Feign callback için CB
+      vedat-order-service:
+        slidingWindowType: COUNT_BASED
+        slidingWindowSize: 10
+        failureRateThreshold: 50
+        waitDurationInOpenState: 30s
+        permittedNumberOfCallsInHalfOpenState: 3
+        automaticTransitionFromOpenToHalfOpenEnabled: true
+
+      # Iyzico dış API için CB (HTTP çağrısı)
+      iyzico-payment:
+        slidingWindowType: COUNT_BASED
+        slidingWindowSize: 20
+        failureRateThreshold: 30
+        waitDurationInOpenState: 60s
+        permittedNumberOfCallsInHalfOpenState: 5
+
+  retry:
+    instances:
+      vedat-order-service:
+        maxAttempts: 3
+        waitDuration: 500ms
+
+  timelimiter:
+    instances:
+      iyzico-payment:
+        timeoutDuration: 30s   # 3DS bekleme süresine göre
+      vedat-order-service:
+        timeoutDuration: 5s
+
+# ---- Outbox Publisher ----
+vedat:
+  outbox:
+    batch-size: 50
+    lock-seconds: 30
+
+# ---- Reconciliation Job ----
+  payment:
+    reconciliation:
+      enabled: true
+      cron: "0 */5 * * * *"   # Her 5 dakikada bir
+      lookback-minutes: 30

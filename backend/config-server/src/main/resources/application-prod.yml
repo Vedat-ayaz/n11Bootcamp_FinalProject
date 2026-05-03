@@ -1,0 +1,15 @@
+spring:
+  cloud:
+    config:
+      server:
+        native:
+          search-locations: classpath:/config-repo/
+
+eureka:
+  client:
+    service-url:
+      defaultZone: http://vedat-discovery:8761/eureka
+
+logging:
+  level:
+    root: WARN

@@ -1,0 +1,45 @@
+# Vedat: notification-service özel konfigürasyonu
+
+resilience4j:
+  circuitbreaker:
+    instances:
+      # SMTP / Mail server için CB (dış bağımlılık)
+      smtp-mail:
+        slidingWindowType: COUNT_BASED
+        slidingWindowSize: 10
+        failureRateThreshold: 40
+        waitDurationInOpenState: 60s
+        permittedNumberOfCallsInHalfOpenState: 3
+
+      # Slack webhook için CB
+      slack-webhook:
+        slidingWindowType: COUNT_BASED
+        slidingWindowSize: 10
+        failureRateThreshold: 50
+        waitDurationInOpenState: 30s
+
+  retry:
+    instances:
+      smtp-mail:
+        maxAttempts: 3
+        waitDuration: 1s
+        retryExceptions:
+          - org.springframework.mail.MailException
+      slack-webhook:
+        maxAttempts: 3
+        waitDuration: 2s
+
+  timelimiter:
+    instances:
+      smtp-mail:
+        timeoutDuration: 10s
+      slack-webhook:
+        timeoutDuration: 5s
+
+# ---- Email Template Versioning ----
+vedat:
+  notification:
+    email:
+      template-version: v1
+      from-address: ${MAIL_FROM:noreply@vedat-ecommerce.com}
+      from-name: "Vedat E-Ticaret"

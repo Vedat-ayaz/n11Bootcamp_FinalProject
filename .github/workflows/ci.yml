@@ -1,0 +1,154 @@
+name: CI — Build & Test
+
+on:
+  push:
+    branches: [ main, develop ]
+  pull_request:
+    branches: [ main, develop ]
+
+env:
+  JAVA_VERSION: '21'
+  NODE_VERSION: '20'
+
+jobs:
+  # ─────────────────────────────────────────────
+  # Backend: Build + Test + SonarCloud
+  # ─────────────────────────────────────────────
+  backend:
+    name: Backend Build & Analyze
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # SonarCloud için tam geçmiş gerekli
+
+      - name: Set up JDK ${{ env.JAVA_VERSION }}
+        uses: actions/setup-java@v4
+        with:
+          java-version: ${{ env.JAVA_VERSION }}
+          distribution: temurin
+          cache: maven
+
+      - name: Cache SonarCloud packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.sonar/cache
+          key: ${{ runner.os }}-sonar
+          restore-keys: ${{ runner.os }}-sonar
+
+      - name: Build & Test
+        working-directory: backend
+        run: mvn -B clean verify --no-transfer-progress
+        env:
+          SPRING_PROFILES_ACTIVE: test
+
+      - name: SonarCloud Analysis
+        working-directory: backend
+        run: >
+          mvn -B sonar:sonar
+          --no-transfer-progress
+          -Dsonar.projectKey=vedatayaz_vedat-ecommerce
+          -Dsonar.organization=vedatayaz
+          -Dsonar.host.url=https://sonarcloud.io
+          -Dsonar.coverage.jacoco.xmlReportPaths=**/target/site/jacoco/jacoco.xml
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+
+      - name: Upload Test Reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-reports
+          path: backend/**/target/surefire-reports/*.xml
+          retention-days: 7
+
+  # ─────────────────────────────────────────────
+  # Frontend: Build + Lint
+  # ─────────────────────────────────────────────
+  frontend:
+    name: Frontend Build
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js ${{ env.NODE_VERSION }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies
+        working-directory: frontend
+        run: npm ci
+
+      - name: Type check
+        working-directory: frontend
+        run: npx tsc --noEmit
+
+      - name: Build
+        working-directory: frontend
+        run: npm run build
+        env:
+          VITE_API_BASE_URL: /api
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-dist
+          path: frontend/dist
+          retention-days: 1
+
+  # ─────────────────────────────────────────────
+  # Docker: Build images (only on main/develop)
+  # ─────────────────────────────────────────────
+  docker-build:
+    name: Docker Build Check
+    runs-on: ubuntu-latest
+    needs: [ backend, frontend ]
+    if: github.event_name == 'push'
+
+    strategy:
+      matrix:
+        service:
+          - config-server
+          - discovery-server
+          - api-gateway
+          - auth-service
+          - user-service
+          - product-service
+          - inventory-service
+          - cart-service
+          - order-service
+          - payment-service
+          - notification-service
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK ${{ env.JAVA_VERSION }}
+        uses: actions/setup-java@v4
+        with:
+          java-version: ${{ env.JAVA_VERSION }}
+          distribution: temurin
+          cache: maven
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build Docker image (dry-run, no push)
+        working-directory: backend
+        run: |
+          mvn -B package -pl ${{ matrix.service }} -am \
+            -DskipTests --no-transfer-progress
+          docker build \
+            -t vedat-ecommerce/${{ matrix.service }}:${{ github.sha }} \
+            --cache-from type=gha \
+            --cache-to type=gha,mode=max \
+            backend/${{ matrix.service }}

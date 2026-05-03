@@ -1,0 +1,23 @@
+# Vedat: cart-service özel konfigürasyonu
+
+resilience4j:
+  circuitbreaker:
+    instances:
+      # product-service ürün detayı için CB
+      vedat-product-service:
+        slidingWindowType: COUNT_BASED
+        slidingWindowSize: 10
+        failureRateThreshold: 50
+        waitDurationInOpenState: 20s
+        permittedNumberOfCallsInHalfOpenState: 3
+
+  retry:
+    instances:
+      vedat-product-service:
+        maxAttempts: 2
+        waitDuration: 300ms
+
+  timelimiter:
+    instances:
+      vedat-product-service:
+        timeoutDuration: 3s

@@ -1,0 +1,37 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://${DB_HOST}:${DB_PORT:5432}/vedat_payment
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+    hikari:
+      maximum-pool-size: 8
+      minimum-idle: 2
+  jpa:
+    show-sql: false
+  rabbitmq:
+    host: ${RABBITMQ_HOST}
+    port: ${RABBITMQ_PORT:5671}
+    username: ${RABBITMQ_USERNAME}
+    password: ${RABBITMQ_PASSWORD}
+    ssl:
+      enabled: true
+
+vedat:
+  iyzico:
+    api-key: ${IYZICO_API_KEY}
+    secret-key: ${IYZICO_SECRET_KEY}
+    base-url: https://api.iyzipay.com
+  payment:
+    callback-base-url: ${PAYMENT_CALLBACK_BASE_URL}
+    card-encryption-key: ${PAYMENT_CARD_ENCRYPTION_KEY}
+
+springdoc:
+  swagger-ui:
+    enabled: false
+  api-docs:
+    enabled: false
+
+logging:
+  level:
+    root: WARN
+    tr.com.vedatayaz: INFO

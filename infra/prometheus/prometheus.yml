@@ -1,0 +1,68 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+scrape_configs:
+  - job_name: 'prometheus'
+    static_configs:
+      - targets: ['localhost:9090']
+
+  - job_name: 'vedat-discovery'
+    metrics_path: '/actuator/prometheus'
+    static_configs:
+      - targets: ['vedat-discovery:8761']
+
+  - job_name: 'vedat-config'
+    metrics_path: '/actuator/prometheus'
+    static_configs:
+      - targets: ['vedat-config:8888']
+
+  - job_name: 'vedat-gateway'
+    metrics_path: '/actuator/prometheus'
+    static_configs:
+      - targets: ['vedat-gateway:8080']
+
+  - job_name: 'vedat-auth-service'
+    metrics_path: '/actuator/prometheus'
+    static_configs:
+      - targets: ['vedat-auth-service:8081']
+
+  - job_name: 'vedat-user-service'
+    metrics_path: '/actuator/prometheus'
+    static_configs:
+      - targets: ['vedat-user-service:8082']
+
+  - job_name: 'vedat-product-service'
+    metrics_path: '/actuator/prometheus'
+    static_configs:
+      - targets: ['vedat-product-service:8083']
+
+  - job_name: 'vedat-inventory-service'
+    metrics_path: '/actuator/prometheus'
+    static_configs:
+      - targets: ['vedat-inventory-service:8084']
+
+  - job_name: 'vedat-cart-service'
+    metrics_path: '/actuator/prometheus'
+    static_configs:
+      - targets: ['vedat-cart-service:8085']
+
+  - job_name: 'vedat-order-service'
+    metrics_path: '/actuator/prometheus'
+    static_configs:
+      - targets: ['vedat-order-service:8086']
+
+  - job_name: 'vedat-payment-service'
+    metrics_path: '/actuator/prometheus'
+    static_configs:
+      - targets: ['vedat-payment-service:8087']
+
+  - job_name: 'vedat-notification-service'
+    metrics_path: '/actuator/prometheus'
+    static_configs:
+      - targets: ['vedat-notification-service:8088']
+
+  - job_name: 'vedat-ai-copilot-service'
+    metrics_path: '/actuator/prometheus'
+    static_configs:
+      - targets: ['vedat-ai-copilot-service:8089']
